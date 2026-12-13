@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>色盲模擬器 Color Vision Simulator</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#1c2733;--muted:#5b6b7a;--acc:#0b6e99;--acc2:#e8590c;--line:#dbe3ea;--radius:14px}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+header{background:linear-gradient(120deg,#b02a30,#e8590c 30%,#f2b705 52%,#2b8a3e 74%,#1971c2);color:#fff;padding:22px 16px 18px}
+header h1{margin:0;font-size:1.55rem;text-shadow:0 1px 3px rgba(0,0,0,.35)}
+header p{margin:.35em 0 0;font-size:.92rem;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+main{max-width:1020px;margin:0 auto;padding:14px 12px 30px;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:0 1px 4px rgba(20,40,60,.06)}
+.card h2{margin:0 0 10px;font-size:1.12rem}
+.card h3{margin:14px 0 6px;font-size:1rem}
+.muted{color:var(--muted);font-size:.9rem}
+.privacy{background:#e7f5e9;border:1px solid #a9d8b0;border-radius:10px;padding:10px 12px;font-size:.92rem}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,.filebtn{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:9px 14px;cursor:pointer;min-height:44px}
+button:hover,.filebtn:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+input[type=file]{display:none}
+input[type=range]{flex:1;min-width:140px;accent-color:var(--acc);height:36px}
+select,input[type=text]{font:inherit;padding:9px;border:1px solid var(--line);border-radius:10px;min-height:44px;background:#fff}
+.types{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.types button{text-align:left;line-height:1.35}
+.types button small{display:block;color:inherit;opacity:.75;font-size:.78rem}
+.compare{display:grid;gap:10px}
+@media(min-width:720px){.compare.side{grid-template-columns:1fr 1fr}}
+figure{margin:0}
+figcaption{font-size:.88rem;color:var(--muted);text-align:center;padding:6px 0 0}
+canvas.view{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px;background:#fff}
+.sliderwrap{position:relative;overflow:hidden;border-radius:10px}
+.sliderwrap canvas.view{border:none;border-radius:0}
+.sliderwrap .top{position:absolute;inset:0}
+.sliderwrap .bar{position:absolute;top:0;bottom:0;width:3px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.6);pointer-events:none}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+th{background:#eef3f7}
+.platewrap{text-align:center}
+#plateCanvas{width:min(340px,88vw);height:auto;border-radius:50%;border:1px solid var(--line);background:#f7f3e8}
+.swatches{display:flex;flex-wrap:wrap;gap:6px}
+.swatch{width:44px;height:44px;border-radius:8px;border:1px solid rgba(0,0,0,.15);display:flex;align-items:flex-end;justify-content:center;font-size:.62rem;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.7);padding-bottom:2px}
+footer{max-width:1020px;margin:0 auto;padding:0 12px 28px;color:var(--muted);font-size:.85rem}
+.disclaimer{border:1px dashed #c9a227;background:#fffbe6;border-radius:10px;padding:10px 12px;color:#5c4a08}
+</style>
+</head>
+<body>
+<header>
+<h1>🎨 色盲模擬器</h1>
+<p>看看紅色盲、綠色盲、藍色盲等色覺異常者眼中的世界 — 上傳圖片或用內建測試場景即時模擬。</p>
+</header>
+<main>
+<section class="card">
+<h2>1️⃣ 選擇圖片</h2>
+<p class="privacy">🔒 <strong>隱私：</strong>上傳的圖片只在你的瀏覽器本機處理，<strong>絕不上傳</strong>到任何伺服器，關閉頁面即消失。</p>
+<div class="row" style="margin-top:10px">
+<label class="filebtn" for="fileInput">📁 上傳圖片（本機處理）</label>
+<input type="file" id="fileInput" accept="image/*">
+<button id="sceneBtn" type="button">🍎 使用內建測試場景</button>
+<span class="muted" id="sourceLabel">目前：內建測試場景（水果／彩虹／紅綠燈／地圖色塊）</span>
+</div>
+</section>
+
+<section class="card">
+<h2>2️⃣ 選擇色覺類型</h2>
+<div class="types" id="typeBtns"></div>
+<div class="row" style="margin-top:12px">
+<label for="severity">嚴重程度 <span id="sevLabel">100%</span></label>
+<input type="range" id="severity" min="0" max="100" value="100" step="5">
+</div>
+<p class="muted" id="sevHint">「色弱」（anomalous）類型可調整嚴重程度；「色盲」（-opia）為完全缺失該錐細胞，滑桿僅供觀察漸變效果。</p>
+<p id="typeDesc"></p>
+<h3>色票預覽（原色 → 模擬色）</h3>
+<div class="swatches" id="swatches"></div>
+</section>
+
+<section class="card">
+<h2>3️⃣ 原圖 vs 模擬對照</h2>
+<div class="row" role="group" aria-label="對照模式">
+<button id="modeSide" type="button" class="on">並排對照</button>
+<button id="modeSlider" type="button">滑桿對照</button>
+<button id="downloadBtn" type="button" class="primary">⬇️ 下載模擬圖 PNG</button>
+</div>
+<div class="compare side" id="compareBox" style="margin-top:12px">
+<figure id="figOrig"><canvas class="view" id="origCanvas" width="720" height="480"></canvas><figcaption>原圖</figcaption></figure>
+<figure id="figSim"><canvas class="view" id="simCanvas" width="720" height="480"></canvas><figcaption id="simCaption">模擬</figcaption></figure>
+</div>
+<div id="sliderBox" hidden style="margin-top:12px">
+<div class="sliderwrap" id="sliderWrap">
+<canvas class="view" id="sliderSim" width="720" height="480"></canvas>
+<canvas class="view top" id="sliderOrig" width="720" height="480"></canvas>
+<div class="bar" id="sliderBar"></div>
+</div>
+<div class="row"><span class="muted">← 原圖</span><input type="range" id="compareRange" min="0" max="100" value="50" aria-label="對照滑桿"><span class="muted">模擬 →</span></div>
+</div>
+</section>
+
+<section class="card">
+<h2>4️⃣ 石原氏色盲檢測圖（Ishihara-style）</h2>
+<p class="muted">程式即時產生的圓點數字圖：數字圓點偏紅棕色、背景圓點偏綠色。切換上方色覺類型，看看數字在不同色覺下是否還看得出來（紅綠色盲下通常難以辨認）。</p>
+<div class="platewrap"><canvas id="plateCanvas" width="480" height="480"></canvas></div>
+<div class="row" style="justify-content:center;margin-top:10px">
+<button id="newPlateBtn" type="button" class="primary">🎲 產生新數字圖</button>
+<button id="revealBtn" type="button">👁️ 公布答案</button>
+<span id="plateAnswer" aria-live="polite"></span>
+</div>
+<p class="muted" style="text-align:center">目前檢視類型：<strong id="plateTypeLabel"></strong>。此為教學示意圖，非正式檢測圖版。</p>
+</section>
+
+<section class="card">
+<h2>📚 色覺異常類型說明</h2>
+<div style="overflow-x:auto">
+<table>
+<thead><tr><th>類型</th><th>受影響錐細胞</th><th>說明</th><th>盛行率（約略）</th></tr></thead>
+<tbody id="typeTable"></tbody>
+</table>
+</div>
+<p class="muted">盛行率為文獻常見的約略數字（以男性為主，女性紅綠色覺異常約 0.5%），不同族群與研究略有差異，僅供參考。模擬採用 Machado 等人（2009）／Brettel 風格的色覺異常模擬矩陣，逐像素套用於 sRGB 影像；實際感受因人、螢幕與光線而異。</p>
+<h3>設計小提示</h3>
+<ul>
+<li>不要只靠顏色傳達資訊：加上文字標籤、圖示形狀或明暗對比。</li>
+<li>紅／綠配對是最常見的混淆組合；藍／黃相對安全但藍色盲者仍會混淆。</li>
+<li>圖表配色可先用本工具檢查各類型下是否仍可區分。</li>
+</ul>
+</section>
+</main>
+<footer>
+<p class="disclaimer">⚠️ 免責聲明：本網站僅供教育用途與設計參考，<strong>非醫療建議</strong>，不能用於診斷色覺異常。如懷疑自己有色覺問題，請至眼科接受正式檢測。上傳圖片僅在本機瀏覽器處理，不會上傳或儲存。</p>
+</footer>
+
+<script>
+(function(){
+'use strict';
+/* ---------- simulation matrices (Machado et al. 2009, severity 1.0 / anomalous ~0.6) ---------- */
+var MATRICES={
+  protanopia:[0.152286,1.052583,-0.204868, 0.114503,0.786281,0.099216, -0.003882,-0.048116,1.051998],
+  deuteranopia:[0.367322,0.860646,-0.227968, 0.280085,0.672501,0.047413, -0.011820,0.042940,0.968881],
+  tritanopia:[1.255528,-0.076749,-0.178779, -0.078411,0.930809,0.147602, 0.004733,0.691367,0.303967],
+  protanomaly:[0.458064,0.679578,-0.137642, 0.092785,0.846313,0.060902, -0.007494,-0.016807,1.024301],
+  deuteranomaly:[0.547494,0.607765,-0.155259, 0.181692,0.781742,0.036566, -0.010410,0.027275,0.983136],
+  achromatopsia:[0.299,0.587,0.114, 0.299,0.587,0.114, 0.299,0.587,0.114]
+};
+var TYPES=[
+ {id:'normal',zh:'正常色覺',en:'Normal trichromacy',cone:'三種錐細胞正常',prev:'—',anomalous:false,desc:'作為對照的正常三色覺。'},
+ {id:'protanopia',zh:'紅色盲',en:'Protanopia',cone:'L 錐細胞（紅）缺失',prev:'男性約 1.3%',anomalous:false,desc:'缺乏感紅光的 L 錐細胞：紅色顯得暗淡偏黑，紅與綠、棕難以區分。'},
+ {id:'deuteranopia',zh:'綠色盲',en:'Deuteranopia',cone:'M 錐細胞（綠）缺失',prev:'男性約 1.2%',anomalous:false,desc:'缺乏感綠光的 M 錐細胞：紅綠混淆最典型的類型，亮度感受大致正常。'},
+ {id:'tritanopia',zh:'藍色盲',en:'Tritanopia',cone:'S 錐細胞（藍）缺失',prev:'約 0.001%（極罕見）',anomalous:false,desc:'缺乏感藍光的 S 錐細胞：藍與綠、黃與粉紅混淆，男女盛行率相近。'},
+ {id:'protanomaly',zh:'紅色弱',en:'Protanomaly',cone:'L 錐細胞敏感度偏移',prev:'男性約 1.3%',anomalous:true,desc:'L 錐細胞功能減弱：紅色較不鮮明、偏暗，嚴重程度因人而異，可用滑桿調整。'},
+ {id:'deuteranomaly',zh:'綠色弱',en:'Deuteranomaly',cone:'M 錐細胞敏感度偏移',prev:'男性約 5%（最常見）',anomalous:true,desc:'最常見的色覺異常：M 錐細胞敏感度偏移，紅綠區分能力下降，可用滑桿調整嚴重程度。'},
+ {id:'achromatopsia',zh:'全色盲',en:'Achromatopsia',cone:'三種錐細胞皆無功能',prev:'約 0.003%（極罕見）',anomalous:false,desc:'完全無法辨色，世界只剩黑白灰階，常伴隨畏光與視力不佳。'}
+];
+function typeById(id){for(var i=0;i<TYPES.length;i++)if(TYPES[i].id===id)return TYPES[i];return null;}
+function clamp255(v){return v<0?0:(v>255?255:Math.round(v));}
+function interpolateMatrix(m,severity){
+  var s=Math.max(0,Math.min(1,severity)),out=new Array(9);
+  for(var i=0;i<9;i++){var ident=(i%4===0)?1:0;out[i]=ident+s*(m[i]-ident);}
+  return out;
+}
+function matrixFor(typeId,severity){
+  if(typeId==='normal'||!MATRICES[typeId])return [1,0,0,0,1,0,0,0,1];
+  return interpolateMatrix(MATRICES[typeId],severity==null?1:severity);
+}
+function applyToPixel(r,g,b,typeId,severity){
+  var m=matrixFor(typeId,severity);
+  return [clamp255(m[0]*r+m[1]*g+m[2]*b),clamp255(m[3]*r+m[4]*g+m[5]*b),clamp255(m[6]*r+m[7]*g+m[8]*b)];
+}
+function transformPixels(data,typeId,severity){
+  var m=matrixFor(typeId,severity),out=new Uint8ClampedArray(data.length);
+  for(var i=0;i<data.length;i+=4){
+    var r=data[i],g=data[i+1],b=data[i+2];
+    out[i]=clamp255(m[0]*r+m[1]*g+m[2]*b);
+    out[i+1]=clamp255(m[3]*r+m[4]*g+m[5]*b);
+    out[i+2]=clamp255(m[6]*r+m[7]*g+m[8]*b);
+    out[i+3]=data[i+3];
+  }
+  return out;
+}
+/* ---------- Ishihara-style plate generation ---------- */
+var DIGITS={
+ '0':['01110','10001','10011','10101','11001','10001','01110'],
+ '1':['00100','01100','00100','00100','00100','00100','01110'],
+ '2':['01110','10001','00001','00010','00100','01000','11111'],
+ '3':['11111','00010','00100','00010','00001','10001','01110'],
+ '4':['00010','00110','01010','10010','11111','00010','00010'],
+ '5':['11111','10000','11110','00001','00001','10001','01110'],
+ '6':['00110','01000','10000','11110','10001','10001','01110'],
+ '7':['11111','00001','00010','00100','01000','01000','01000'],
+ '8':['01110','10001','10001','01110','10001','10001','01110'],
+ '9':['01110','10001','10001','01111','00001','00010','01100']
+};
+function seededRng(seed){var s=(seed>>>0)||1;return function(){s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
+function digitOn(ch,col,row){var g=DIGITS[ch];if(!g||row<0||row>6||col<0||col>4)return false;return g[row].charAt(col)==='1';}
+/* dots in unit circle coords (-1..1); number string of 1-2 digits */
+function plateDots(number,seed){
+  var rng=seededRng(seed==null?42:seed),str=String(number),dots=[];
+  var cols=str.length===1?5:11,rows=7,step=0.085;
+  for(var gy=-1;gy<=1;gy+=step){
+    for(var gx=-1;gx<=1;gx+=step){
+      var x=gx+(rng()-0.5)*step*0.7,y=gy+(rng()-0.5)*step*0.7;
+      if(x*x+y*y>0.92)continue;
+      /* map to digit grid: digit area spans x[-0.62,0.62], y[-0.55,0.55] */
+      var on=false;
+      if(x>=-0.62&&x<=0.62&&y>=-0.55&&y<=0.55){
+        var col=Math.floor((x+0.62)/1.24*cols),row=Math.floor((y+0.55)/1.10*rows);
+        if(str.length===1)on=digitOn(str,col,row);
+        else if(col<5)on=digitOn(str.charAt(0),col,row);
+        else if(col>5)on=digitOn(str.charAt(1),col-6,row);
+      }
+      var v=rng();
+      var color;
+      if(on){ /* reddish / brown variations, varied lightness */
+        color=[150+Math.floor(v*90),60+Math.floor(rng()*55),35+Math.floor(rng()*45)];
+      }else{ /* greenish / olive variations */
+        color=[70+Math.floor(rng()*70),125+Math.floor(v*80),55+Math.floor(rng()*55)];
+      }
+      dots.push({x:x,y:y,r:0.028+rng()*0.02,onDigit:on,color:color});
+    }
+  }
+  return dots;
+}
+/* ---------- state & DOM ---------- */
+var state={type:'deuteranopia',severity:1,mode:'side',plateNumber:'74',plateSeed:7,source:'scene',comparePos:50};
+function $(id){return document.getElementById(id);}
+function getCtx(cv){if(!cv)return null;try{return cv.getContext('2d');}catch(e){return null;}}
+var origCanvas,simCanvas,plateCanvas;
+function drawScene(ctx,w,h){
+  if(!ctx)return false;
+  ctx.fillStyle='#fdf6e3';ctx.fillRect(0,0,w,h);
+  /* rainbow arcs */
+  var rainbow=['#e03131','#f08c00','#f2b705','#2b8a3e','#1971c2','#6741d9'];
+  for(var i=0;i<rainbow.length;i++){
+    ctx.strokeStyle=rainbow[i];ctx.lineWidth=Math.max(8,h*0.035);ctx.beginPath();
+    ctx.arc(w*0.30,h*0.52,h*0.42-i*h*0.038,Math.PI,0);ctx.stroke();
+  }
+  ctx.fillStyle='#74c69d';ctx.fillRect(0,h*0.52,w*0.60,h*0.06);
+  /* fruits */
+  function fruit(x,y,r,color,label){
+    ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#5b3a1e';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,y-r);ctx.quadraticCurveTo(x+4,y-r-14,x+12,y-r-16);ctx.stroke();
+    ctx.fillStyle='#2b8a3e';ctx.beginPath();ctx.ellipse(x+16,y-r-8,12,6,-0.5,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#333';ctx.font='bold '+Math.max(12,r*0.55)+'px sans-serif';ctx.textAlign='center';ctx.fillText(label,x,y+r+18);
+  }
+  fruit(w*0.14,h*0.78,h*0.085,'#e03131','紅蘋果');
+  fruit(w*0.30,h*0.78,h*0.085,'#f08c00','橘子');
+  fruit(w*0.46,h*0.78,h*0.085,'#94d82d','青蘋果');
+  /* grapes */
+  ctx.fillStyle='#6741d9';
+  for(var gy=0;gy<4;gy++)for(var gx=0;gx<4-gy;gx++){ctx.beginPath();ctx.arc(w*0.545+gx*20+gy*10,h*0.68+gy*19,11,0,Math.PI*2);ctx.fill();}
+  ctx.fillStyle='#333';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText('葡萄',w*0.585,h*0.68+4*19+16);
+  /* traffic light */
+  var tx=w*0.70,ty=h*0.10,tw=w*0.11,th=h*0.52;
+  ctx.fillStyle='#212529';ctx.fillRect(tx,ty,tw,th);
+  var lights=[['#fa5252','紅'],['#fab005','黃'],['#40c057','綠']];
+  for(var li=0;li<3;li++){
+    ctx.fillStyle=lights[li][0];ctx.beginPath();
+    ctx.arc(tx+tw/2,ty+th*(0.18+li*0.32),tw*0.34,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#333';ctx.font='bold 14px sans-serif';ctx.fillText(lights[li][1],tx+tw+16,ty+th*(0.18+li*0.32)+5);
+  }
+  ctx.fillStyle='#495057';ctx.fillRect(tx+tw/2-4,ty+th,8,h*0.30);
+  /* map color blocks */
+  var blocks=[['#e03131','北區'],['#f2b705','中區'],['#2b8a3e','南區'],['#1971c2','東區'],['#e8590c','西區'],['#0ca678','離島']];
+  var bx=w*0.70,by=h*0.72,bw=w*0.09,bh=h*0.11;
+  ctx.font='bold 13px sans-serif';
+  for(var bi=0;bi<6;bi++){
+    var px=bx+(bi%3)*bw,py=by+Math.floor(bi/3)*bh;
+    ctx.fillStyle=blocks[bi][0];ctx.fillRect(px,py,bw-3,bh-3);
+    ctx.fillStyle='#fff';ctx.fillText(blocks[bi][1],px+bw/2,py+bh/2+4);
+  }
+  ctx.fillStyle='#333';ctx.font='bold 16px sans-serif';ctx.textAlign='left';
+  ctx.fillText('內建測試場景：水果・彩虹・紅綠燈・地圖色塊',14,26);
+  return true;
+}
+function renderSimulated(){
+  var octx=getCtx(origCanvas),sctx=getCtx(simCanvas);
+  var t=typeById(state.type);
+  if($('simCaption'))$('simCaption').textContent='模擬：'+(t?t.zh+' '+t.en:'')+'（嚴重程度 '+Math.round(state.severity*100)+'%）';
+  if(!octx||!sctx||!origCanvas)return false;
+  simCanvas.width=origCanvas.width;simCanvas.height=origCanvas.height;
+  try{
+    var img=octx.getImageData(0,0,origCanvas.width,origCanvas.height);
+    if(!img||!img.data)return false;
+    var out=transformPixels(img.data,state.type,state.severity);
+    var simImg;
+    if(typeof ImageData!=='undefined'){simImg=new ImageData(out,origCanvas.width,origCanvas.height);}
+    else{simImg={data:out,width:origCanvas.width,height:origCanvas.height};}
+    sctx.putImageData(simImg,0,0);
+  }catch(e){return false;}
+  syncSliderCanvases();
+  renderSwatches();renderPlate();
+  return true;
+}
+function syncSliderCanvases(){
+  var so=$('sliderOrig'),ss=$('sliderSim');if(!so||!ss||!origCanvas)return;
+  [so,ss].forEach(function(cv){cv.width=origCanvas.width;cv.height=origCanvas.height;});
+  var c1=getCtx(so),c2=getCtx(ss);
+  try{if(c1&&c1.drawImage)c1.drawImage(origCanvas,0,0);}catch(e){}
+  try{if(c2&&c2.drawImage)c2.drawImage(simCanvas,0,0);}catch(e){}
+  setComparePos(state.comparePos);
+}
+function setComparePos(p){
+  state.comparePos=Math.max(0,Math.min(100,p));
+  var top=$('sliderOrig'),bar=$('sliderBar');
+  if(top&&top.style)top.style.clipPath='inset(0 '+(100-state.comparePos)+'% 0 0)';
+  if(bar&&bar.style)bar.style.left=state.comparePos+'%';
+  var r=$('compareRange');if(r)r.value=state.comparePos;
+  return state.comparePos;
+}
+var SWATCHES=[['紅',224,49,49],['橙',240,140,0],['黃',242,183,5],['綠',43,138,62],['青',12,166,120],['藍',25,113,194],['紫',103,65,217],['粉紅',240,101,149],['棕',134,84,40],['灰',134,142,150]];
+function renderSwatches(){
+  var box=$('swatches');if(!box)return;
+  box.innerHTML='';
+  SWATCHES.forEach(function(s){
+    var sim=applyToPixel(s[1],s[2],s[3],state.type,state.severity);
+    var d=document.createElement('div');d.className='swatch';
+    d.style.background='linear-gradient(90deg,rgb('+s[1]+','+s[2]+','+s[3]+') 50%,rgb('+sim[0]+','+sim[1]+','+sim[2]+') 50%)';
+    d.textContent=s[0];d.title=s[0]+' 原色 rgb('+s[1]+','+s[2]+','+s[3]+') → 模擬 rgb('+sim.join(',')+')';
+    box.appendChild(d);
+  });
+}
+function renderPlate(){
+  var ctx=getCtx(plateCanvas);if(!ctx||!plateCanvas)return false;
+  var w=plateCanvas.width,h=plateCanvas.height,cx=w/2,cy=h/2,R=Math.min(w,h)/2-6;
+  ctx.fillStyle='#f7f3e8';ctx.fillRect(0,0,w,h);
+  var dots=plateDots(state.plateNumber,state.plateSeed);
+  for(var i=0;i<dots.length;i++){
+    var d=dots[i],c=applyToPixel(d.color[0],d.color[1],d.color[2],state.type,state.severity);
+    ctx.fillStyle='rgb('+c[0]+','+c[1]+','+c[2]+')';
+    ctx.beginPath();ctx.arc(cx+d.x*R,cy+d.y*R,Math.max(2,d.r*R),0,Math.PI*2);ctx.fill();
+  }
+  var lbl=$('plateTypeLabel');var t=typeById(state.type);
+  if(lbl)lbl.textContent=t?(t.zh+' '+t.en):state.type;
+  return true;
+}
+function setType(id){
+  if(!typeById(id))return false;
+  state.type=id;
+  var btns=$('typeBtns')?$('typeBtns').children:[];
+  for(var i=0;i<btns.length;i++)btns[i].className=(btns[i].getAttribute('data-type')===id)?'on':'';
+  var t=typeById(id);
+  if($('typeDesc'))$('typeDesc').innerHTML='<strong>'+t.zh+'（'+t.en+'）</strong>：'+t.desc+' <span class="muted">盛行率（約略）：'+t.prev+'</span>';
+  renderSimulated();
+  return true;
+}
+function setSeverity(v){
+  state.severity=Math.max(0,Math.min(1,v));
+  if($('severity'))$('severity').value=Math.round(state.severity*100);
+  if($('sevLabel'))$('sevLabel').textContent=Math.round(state.severity*100)+'%';
+  renderSimulated();
+  return state.severity;
+}
+function setMode(mode){
+  state.mode=(mode==='slider')?'slider':'side';
+  if($('compareBox'))$('compareBox').hidden=state.mode!=='side';
+  if($('sliderBox'))$('sliderBox').hidden=state.mode!=='slider';
+  if($('modeSide'))$('modeSide').className=state.mode==='side'?'on':'';
+  if($('modeSlider'))$('modeSlider').className=state.mode==='slider'?'on':'';
+  if(state.mode==='slider')syncSliderCanvases();
+  return state.mode;
+}
+function useScene(){
+  state.source='scene';
+  if(origCanvas){origCanvas.width=720;origCanvas.height=480;drawScene(getCtx(origCanvas),720,480);}
+  if($('sourceLabel'))$('sourceLabel').textContent='目前：內建測試場景（水果／彩虹／紅綠燈／地圖色塊）';
+  renderSimulated();
+  return true;
+}
+function loadImageFile(file){
+  if(!file)return false;
+  state.source='upload';
+  try{
+    var url=URL.createObjectURL(file),img=new Image();
+    img.onload=function(){
+      var max=900,scale=Math.min(1,max/Math.max(img.width,img.height));
+      origCanvas.width=Math.max(1,Math.round(img.width*scale));
+      origCanvas.height=Math.max(1,Math.round(img.height*scale));
+      var ctx=getCtx(origCanvas);
+      if(ctx&&ctx.drawImage)ctx.drawImage(img,0,0,origCanvas.width,origCanvas.height);
+      if($('sourceLabel'))$('sourceLabel').textContent='目前：你上傳的圖片（僅本機處理）';
+      renderSimulated();
+      try{URL.revokeObjectURL(url);}catch(e){}
+    };
+    img.src=url;
+    return true;
+  }catch(e){return false;}
+}
+function newPlate(number,seed){
+  state.plateNumber=number!=null?String(number):String(Math.floor(10+Math.random()*90));
+  state.plateSeed=seed!=null?seed:Math.floor(Math.random()*100000);
+  if($('plateAnswer'))$('plateAnswer').textContent='';
+  renderPlate();
+  return state.plateNumber;
+}
+function downloadPNG(){
+  if(!simCanvas||typeof simCanvas.toBlob!=='function')return false;
+  try{
+    simCanvas.toBlob(function(blob){
+      if(!blob)return;
+      try{
+        var a=document.createElement('a');
+        a.href=URL.createObjectURL(blob);
+        a.download='colorblind-sim-'+state.type+'.png';
+        document.body.appendChild(a);a.click();a.remove();
+      }catch(e){}
+    },'image/png');
+    return true;
+  }catch(e){return false;}
+}
+function init(){
+  origCanvas=$('origCanvas');simCanvas=$('simCanvas');plateCanvas=$('plateCanvas');
+  var box=$('typeBtns');
+  TYPES.forEach(function(t){
+    var b=document.createElement('button');b.type='button';b.setAttribute('data-type',t.id);
+    b.innerHTML=t.zh+'<small>'+t.en+'</small>';
+    b.addEventListener('click',function(){setType(t.id);});
+    box.appendChild(b);
+  });
+  var tb=$('typeTable');
+  TYPES.slice(1).forEach(function(t){
+    var tr=document.createElement('tr');
+    tr.innerHTML='<td><strong>'+t.zh+'</strong><br><span class="muted">'+t.en+'</span></td><td>'+t.cone+'</td><td>'+t.desc+'</td><td>'+t.prev+'</td>';
+    tb.appendChild(tr);
+  });
+  $('severity').addEventListener('input',function(e){setSeverity(Number(e.target.value)/100);});
+  $('sceneBtn').addEventListener('click',useScene);
+  $('fileInput').addEventListener('change',function(e){if(e.target.files&&e.target.files[0])loadImageFile(e.target.files[0]);});
+  $('modeSide').addEventListener('click',function(){setMode('side');});
+  $('modeSlider').addEventListener('click',function(){setMode('slider');});
+  $('compareRange').addEventListener('input',function(e){setComparePos(Number(e.target.value));});
+  $('downloadBtn').addEventListener('click',downloadPNG);
+  $('newPlateBtn').addEventListener('click',function(){newPlate();});
+  $('revealBtn').addEventListener('click',function(){$('plateAnswer').textContent='答案是：'+state.plateNumber;});
+  useScene();
+  setType(state.type);
+}
+window.__app={
+  TYPES:TYPES,MATRICES:MATRICES,DIGITS:DIGITS,SWATCHES:SWATCHES,state:state,
+  typeById:typeById,matrixFor:matrixFor,interpolateMatrix:interpolateMatrix,
+  applyToPixel:applyToPixel,transformPixels:transformPixels,
+  plateDots:plateDots,digitOn:digitOn,seededRng:seededRng,
+  drawScene:drawScene,renderSimulated:renderSimulated,renderPlate:renderPlate,
+  setType:setType,setSeverity:setSeverity,setMode:setMode,setComparePos:setComparePos,
+  useScene:useScene,loadImageFile:loadImageFile,newPlate:newPlate,downloadPNG:downloadPNG
+};
+init(); /* script is at end of body: DOM already parsed */
+})();
+</script>
+</body>
+</html>
